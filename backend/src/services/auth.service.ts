@@ -2,13 +2,10 @@ import type {
   LoginUserRequestBodyDTO,
   RegisterUserRequestBodyDTO,
 } from '@/api/schemas/auth/auth.schema'
+import { userRepository } from '@/container'
 import { ConflictError } from '@/errors/conflict.error'
 import { UnauthorizedError } from '@/errors/unauthorized.error'
 import { comparePasswords, createHashedPassword } from '@/lib/auth/hash'
-import {
-  createUser as createDbUser,
-  findUserByEmail,
-} from '@/repositories/user.repository'
 
 type RegisterUserParams = RegisterUserRequestBodyDTO
 
@@ -17,13 +14,13 @@ export async function registerUser({
   name,
   password,
 }: RegisterUserParams) {
-  const dbUser = await findUserByEmail(email)
+  const user = await userRepository.findByEmail(email)
 
-  if (dbUser) {
+  if (user) {
     throw new ConflictError('Email already exists')
   }
 
-  return createDbUser({
+	return await userRepository.create({
     email,
     name,
     passwordHash: await createHashedPassword(password),
@@ -33,14 +30,14 @@ export async function registerUser({
 type LoginUserParams = LoginUserRequestBodyDTO
 
 export async function loginUser({ email, password }: LoginUserParams) {
-  const dbUser = await findUserByEmail(email)
+  const user = await userRepository.findByEmail(email)
 
-  if (!dbUser) {
+  if (!user) {
     throw new UnauthorizedError('Incorrect email or password')
   }
 
   const passwordsMatch = await comparePasswords({
-    hashedPassword: dbUser.passwordHash,
+    hashedPassword: user.passwordHash,
     rawPassword: password,
   })
 
@@ -48,5 +45,5 @@ export async function loginUser({ email, password }: LoginUserParams) {
     throw new UnauthorizedError('Incorrect email or password')
   }
 
-  return dbUser
+  return user
 }

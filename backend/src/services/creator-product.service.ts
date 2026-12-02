@@ -1,4 +1,4 @@
-import mongoose, { Types } from 'mongoose'
+import mongoose from 'mongoose'
 import slugify from 'slugify'
 
 import type {
@@ -6,10 +6,9 @@ import type {
   UpdateProductCoverRequestBodyDTO,
   UpdateProductRequestBodyDTO,
 } from '@/api/schemas/creator/product.schema'
-import type { SafeUserDTO , SelectedAsset } from '@/api/types/dtos.types'
-import type { DbImageAssetDocument} from '@/db/mongodb/models/image-asset.model';
-import { ImageAssetModel, } from '@/db/mongodb/models/image-asset.model'
-import { ProductModel } from '@/db/mongodb/models/product.model'
+import type { SafeUserDTO, SelectedAsset } from '@/api/types/dtos.types'
+import { imageAssetRepository, productRepository } from '@/container'
+import type { ImageAssetEntity } from '@/entities/image-asset.entity'
 import { ForbiddenError } from '@/errors/forbidden.error'
 import { NotFoundError } from '@/errors/not-found.error'
 import { ValidationError } from '@/errors/validation.error'
@@ -17,17 +16,12 @@ import { uploadToCloudinary } from '@/lib/cloudinary/cloudinary'
 import { firecrawlScrape, firecrawlSearch } from '@/lib/firecrawl/firecrawl'
 import { getUniqueImages } from '@/lib/firecrawl/get-unique-images'
 import { downloadAndInspectImage } from '@/lib/image/download-and-inspect'
-import { toSafeImageAssetDTO } from '@/lib/mappers/asset.mapper'
+import { toSafeImageAssetDTO } from '@/lib/mappers/image-asset.mapper'
 import { toSafeProductDTO } from '@/lib/mappers/product.mapper'
 import { createUniqueSlug } from '@/lib/product/find-unique-slug'
 import { getOwnProduct } from '@/lib/product/get-own-product'
-import {
-  findImageAssetById,
-  findProductAssets,
-  getImageAssetDocumentsCount,
-} from '@/repositories/image-asset.repository'
-import { createProduct as createProductRepository, findProductById, } from '@/repositories/product.repository'
-import { updateUser } from '@/repositories/user.repository'
+import type { UpdateProductInputParams } from '@/repositories/repository.types'
+import type { CreatorProductTransaction } from '@/services/creator-product/creator-product-transaction'
 
 type SearchCreatorProductParams = {
   productId: string
@@ -45,13 +39,13 @@ export default async function searchCreatorProduct({
 }: SearchCreatorProductParams) {
   const { limit, query } = searchData
 
-  const dbProduct = await findProductById(productId)
+  const product = await productRepository.findById(productId)
 
-  if (!dbProduct) {
+  if (!product) {
     throw new NotFoundError('Invalid product id')
   }
 
-  const creatorId = dbProduct.creatorId.toString()
+  const creatorId = product.creatorId.toString()
 
   // checking if the product is created by current user
   if (creatorId !== userId) {
@@ -69,77 +63,45 @@ type CreateProductParams = {
   user: SafeUserDTO
 }
 
-export async function createProduct({
-  productData,
-  user,
-}: CreateProductParams) {
-  const { description, price, title } = productData
-  const { id: userId } = user
+type CreatorProductServiceDependencies = {
+  transaction: CreatorProductTransaction
+}
 
-  const priceInCents = Math.round(price * 100)
+export function createCreatorProductService({
+  transaction,
+}: CreatorProductServiceDependencies) {
+  return {
+    async createProduct({ productData, user }: CreateProductParams) {
+      const { description, price, title } = productData
+      const { id: userId } = user
 
-  const baseSlug = slugify(title, {
-    lower: true,
-    strict: true,
-    trim: true,
-  })
+      const priceInCents = Math.round(price * 100)
 
-  const uniqueSlug = await createUniqueSlug(
-    // starting/candidate value
-    baseSlug,
-    // the callback checks slug availability without knowing anything about db and models
-    // (the algorithm is reusable, the database lookup is injected according to local needs)
-    async (slug) => {
-      const count = await ProductModel.countDocuments({ slug })
-      return count > 0
-    },
-  )
-
-  const creatorId = new Types.ObjectId(userId) // creating mongoose ObjectId instance using the userId string
-
-  const productToCreate = {
-    creatorId,
-    title,
-    description,
-    price: priceInCents,
-    slug: uniqueSlug,
-  }
-
-  const session = await mongoose.startSession()
-
-  try {
-    return await session.withTransaction(async () => {
-      const product = await createProductRepository(productToCreate, session)
-
-      await updateUser({
-        filter: {
-          _id: creatorId,
-          isCreator: false,
-        },
-        update: {
-          isCreator: true,
-        },
-        session,
+      const baseSlug = slugify(title, {
+        lower: true,
+        strict: true,
+        trim: true,
       })
 
-      return toSafeProductDTO(product)
-    })
-  } finally {
-    await session.endSession()
+      return transaction.run(async ({ productRepository, userRepository }) => {
+        const uniqueSlug = await createUniqueSlug(baseSlug, async (slug) => {
+          return productRepository.existsBySlug(slug)
+        })
+
+        const product = await productRepository.create({
+          creatorId: userId,
+          title,
+          description,
+          price: priceInCents,
+          slug: uniqueSlug,
+        })
+
+        await userRepository.updateCreatorStatus(userId)
+
+        return toSafeProductDTO(product)
+      })
+    },
   }
-}
-
-type GetProductDetailsParams = {
-  productId: string
-  userId: string
-}
-
-export async function getProductDetails({
-  productId,
-  userId,
-}: GetProductDetailsParams) {
-  const product = await getOwnProduct({ productId, userId })
-  return toSafeProductDTO(product)
 }
 
 type UpdateProductParams = {
@@ -153,38 +115,47 @@ export async function updateProduct({
   productId,
   userId,
 }: UpdateProductParams) {
-  const dbProduct = await getOwnProduct({ productId, userId })
+  const product = await getOwnProduct({ productId, userId })
 
   const { description, price, title } = data
 
-  if (description !== undefined) {
-    dbProduct.description = description
+  const updates: UpdateProductInputParams = {}
+
+  if (description !== undefined && description !== product.description) {
+    updates.description = description
   }
 
-  if (price !== undefined) {
-    const priceInCents = Math.round(price * 100)
-    dbProduct.price = priceInCents
+  if (price !== undefined && price !== product.price) {
+    // price in cents
+    updates.price = Math.round(price * 100)
   }
 
-  if (title !== undefined) {
+  if (title !== undefined && title !== product.title) {
     const baseSlug = slugify(title, {
       lower: true,
       strict: true,
       trim: true,
     })
 
-    const uniqueSlug = await createUniqueSlug(baseSlug, async (slug) => {
-      const count = await ProductModel.countDocuments({ slug })
+    // unique slug
+    updates.slug = await createUniqueSlug(baseSlug, async (slug) => {
+      const count = await productRepository.getDocumentsCount(slug)
       return count > 0
     })
-
-    dbProduct.slug = uniqueSlug
-    dbProduct.title = title
+    updates.title = title
   }
 
-  await dbProduct.save()
+  if (Object.keys(updates).length === 0) {
+    return product
+  }
 
-  return toSafeProductDTO(dbProduct)
+  const updatedProduct = await productRepository.update(product.id, updates)
+
+  if (!updatedProduct) {
+    throw new NotFoundError('Product not found')
+  }
+
+  return updatedProduct
 }
 
 type UpdateProductCoverParams = {
@@ -198,28 +169,30 @@ export async function updateProductCover({
   productId,
   userId,
 }: UpdateProductCoverParams) {
-  const dbProduct = await getOwnProduct({ productId, userId })
+  const product = await getOwnProduct({ productId, userId })
 
   const { imageAssetId } = data
 
-  const dbAsset = await findImageAssetById(imageAssetId)
+  const imageAsset = await imageAssetRepository.findById(imageAssetId)
 
-  if (!dbAsset) {
+  if (!imageAsset) {
     throw new NotFoundError('Asset with the provided id does not exist')
   }
 
   // checking if the product is eligible for an update
-  if (
-    dbAsset.productId.toString() !== productId ||
-    dbAsset.creatorId.toString() !== userId
-  ) {
+  if (imageAsset.productId !== productId || imageAsset.creatorId !== userId) {
     throw new ForbiddenError('Forbidden')
   }
 
-  dbProduct.coverImageAssetId = new Types.ObjectId(imageAssetId)
-  await dbProduct.save()
+  const updatedProduct = await productRepository.update(product.id, {
+    coverImageAssetId: imageAssetId,
+  })
 
-  return toSafeProductDTO(dbProduct)
+  if (!updatedProduct) {
+    throw new NotFoundError('Product not found')
+  }
+
+  return updatedProduct
 }
 
 type UpdateProductVisibilityParams = {
@@ -231,10 +204,10 @@ export async function updateProductVisibility({
   productId,
   userId,
 }: UpdateProductVisibilityParams) {
-  const dbProduct = await getOwnProduct({ productId, userId })
+  const product = await getOwnProduct({ productId, userId })
 
-  const imageAssetDocumentsCount = await getImageAssetDocumentsCount(
-    dbProduct._id,
+  const imageAssetDocumentsCount = await imageAssetRepository.getDocumentsCount(
+    product.id,
   )
 
   if (!imageAssetDocumentsCount) {
@@ -243,12 +216,18 @@ export async function updateProductVisibility({
     )
   }
 
-  dbProduct.visibility = 'published'
-  dbProduct.stats.assetCount = imageAssetDocumentsCount
+  const updates: UpdateProductInputParams = {}
 
-  await dbProduct.save()
+  updates.visibility = 'published'
+  updates['stats.assetCount'] = imageAssetDocumentsCount
 
-  return toSafeProductDTO(dbProduct)
+  const updatedProduct = await productRepository.update(product.id, updates)
+
+  if (!updatedProduct) {
+    throw new NotFoundError('Product not found')
+  }
+
+  return updatedProduct
 }
 
 type GetProductAssetsParams = {
@@ -260,10 +239,10 @@ export async function getProductAssets({
   productId,
   userId,
 }: GetProductAssetsParams) {
-  const dbProduct = await getOwnProduct({ productId, userId })
-  const dbAssets = await findProductAssets(dbProduct._id)
+  const product = await getOwnProduct({ productId, userId })
+  const assets = await imageAssetRepository.findProductAssets(product.id)
 
-  return dbAssets.map((asset) => toSafeImageAssetDTO(asset))
+  return assets.map((asset) => toSafeImageAssetDTO(asset))
 }
 
 type ScrapeCreatorProductParams = {
@@ -277,7 +256,7 @@ export async function scrapeCreatorProduct({
   userId,
   url,
 }: ScrapeCreatorProductParams) {
-  const dbProduct = await getOwnProduct({ productId, userId })
+  const product = await getOwnProduct({ productId, userId })
 
   const scrape = await firecrawlScrape(url)
   const images = scrape.images ?? []
@@ -289,9 +268,9 @@ export async function scrapeCreatorProduct({
     sourcePageUrl: url,
   }))
 
-  // apply to product
-  dbProduct.description = descriptionText
-  await dbProduct.save()
+  await productRepository.update(product.id, {
+    description: descriptionText,
+  })
 
   return {
     candidates,
@@ -310,14 +289,14 @@ export async function ingestAssets({
   productId,
   userId,
 }: IngestAssetsParams) {
-  const dbProduct = await getOwnProduct({ productId, userId })
+  const product = await getOwnProduct({ productId, userId })
 
-  let imageAssetDocumentsCount = await getImageAssetDocumentsCount(
-    dbProduct._id,
+  let imageAssetDocumentsCount = await imageAssetRepository.getDocumentsCount(
+    product.id,
   )
 
-  const folder = `gumroad-app/products/${dbProduct._id}`
-  const created: DbImageAssetDocument[] = []
+  const folder = `gumroad-app/products/${product.id}`
+  const created: ImageAssetEntity[] = []
   const failed: (SelectedAsset & { message: string })[] = []
 
   for (const asset of selectedCandidates) {
@@ -336,7 +315,7 @@ export async function ingestAssets({
         folder,
       })
 
-      const doc = await ImageAssetModel.create({
+      const doc = await imageAssetRepository.create({
         cloudinary: {
           folder,
           publicId: uploadedToCloud.publicId,
@@ -350,7 +329,7 @@ export async function ingestAssets({
           width: image.width,
           height: image.height,
         },
-        productId: dbProduct._id,
+        productId: product.id,
         source: {
           sourceUrl: url,
           sourcePageUrl,
@@ -374,13 +353,19 @@ export async function ingestAssets({
     }
   }
 
-  dbProduct.stats.assetCount = await ImageAssetModel.countDocuments({
-    productId,
-  })
-  await dbProduct.save()
+  const updates: UpdateProductInputParams = {}
+
+  updates['stats.assetCount'] =
+    await imageAssetRepository.getDocumentsCount(productId)
+
+  const updatedProduct = await productRepository.update(product.id, updates)
+
+  if (!updatedProduct) {
+    throw new NotFoundError('Product not found')
+  }
 
   return {
-    assetsIngested: created.map((v) => toSafeImageAssetDTO(v)),
+    assetsIngested: created.map((asset) => toSafeImageAssetDTO(asset)),
     assetsFailedToIngest: failed,
   }
 }

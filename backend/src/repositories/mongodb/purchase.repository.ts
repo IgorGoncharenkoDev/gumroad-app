@@ -1,17 +1,12 @@
-import type { ClientSession } from 'mongoose'
-
 import { PurchaseModel } from '@/db/mongodb/models/purchase.model'
 import type { PurchaseEntity } from '@/entities/purchase.entity'
 import { ConflictError } from '@/errors/conflict.error'
+import type { MongoRepositoryDependencies } from '@/repositories/mongodb/repository.types'
 import type { PurchaseRepository } from '@/repositories/purchase.repository'
-
-type PurchaseRepositoryDependencies = {
-  session?: ClientSession
-}
 
 export function createPurchaseRepository({
   session,
-}: PurchaseRepositoryDependencies = {}): PurchaseRepository {
+}: MongoRepositoryDependencies = {}): PurchaseRepository {
   return {
     async create(purchase: PurchaseEntity) {
       try {
@@ -29,7 +24,7 @@ export function createPurchaseRepository({
           { session },
         )
       } catch (error) {
-        throw new ConflictError(`Purchase was not created, ${{ cause: error }}`)
+        throw new ConflictError('Purchase was not created')
       }
     },
 

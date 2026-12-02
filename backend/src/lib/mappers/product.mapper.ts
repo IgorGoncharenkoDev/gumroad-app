@@ -1,3 +1,7 @@
+/*
+* a mapper is designed to accept an Entity and to spit out a DTO that we intend to expose to an API consumer
+* */
+
 import type {
   PublicProductListRecordDTO,
   PublicProductRecordDTO,
@@ -5,51 +9,77 @@ import type {
 } from '@/api/types/dtos.types'
 import type { DbProductDocument } from '@/db/mongodb/models/product.model'
 import type {
-  PublicProductListRecord,
-  PublicProductRecord,
-} from '@/repositories/public-product.repository'
+  ProductEntity,
+  PublicProductEntity,
+  PublicProductListEntity,
+} from '@/entities/product.entity'
 
-export function toSafeProductDTO(dbProduct: DbProductDocument): SafeProductDTO {
+export function toSafeProductDTO(product: ProductEntity): SafeProductDTO {
   return {
-    id: dbProduct._id.toString(),
-    creatorId: dbProduct.creatorId.toString(),
-    title: dbProduct.title,
-    description: dbProduct.description,
-    price: dbProduct.price / 100,
-    slug: dbProduct.slug,
-    coverImageAssetId: dbProduct.coverImageAssetId?.toString() || null,
-    stats: dbProduct.stats,
-    visibility: dbProduct.visibility,
+    id: product.id,
+    creatorId: product.creatorId,
+    title: product.title,
+    description: product.description,
+    price: product.price / 100,
+    slug: product.slug,
+    coverImageAssetId: product.coverImageAssetId,
+    stats: product.stats,
+    visibility: product.visibility,
   }
 }
 
 export function toPublicProductListRecordDTO(
-  dbProduct: PublicProductListRecord,
+  product: PublicProductListEntity,
 ): PublicProductListRecordDTO {
   return {
-    coverUrl: dbProduct.coverUrl,
-    creatorId: dbProduct.creatorId.toString(),
-    id: dbProduct._id.toString(),
-    price: dbProduct.price,
-    slug: dbProduct.slug,
-    title: dbProduct.title,
+    coverUrl: product.coverUrl,
+    creatorId: product.creatorId,
+    id: product.id,
+    price: product.price,
+    slug: product.slug,
+    title: product.title,
   }
 }
 
 export function toPublicProductRecordDTO(
-  dbProduct: PublicProductRecord,
+  product: PublicProductEntity,
 ): PublicProductRecordDTO {
   return {
-    coverImageAssetId: dbProduct.coverImageAssetId?.toString() ?? null,
-    coverUrl: dbProduct.coverUrl,
-    creatorId: dbProduct.creatorId.toString(),
-    currency: dbProduct.currency,
-    description: dbProduct.description,
-    id: dbProduct._id.toString(),
-    price: dbProduct.price,
-    slug: dbProduct.slug,
-    stats: { ...dbProduct.stats },
-    title: dbProduct.title,
-    visibility: dbProduct.visibility,
+    coverImageAssetId: product.coverImageAssetId ?? null,
+    coverUrl: product.coverUrl,
+    creatorId: product.creatorId,
+    currency: product.currency,
+    description: product.description,
+    id: product.id,
+    price: product.price,
+    slug: product.slug,
+    stats: { ...product.stats },
+    title: product.title,
+    visibility: product.visibility,
+  }
+}
+
+export function toProductEntity(document: DbProductDocument): ProductEntity {
+  return {
+    id: document._id.toString(),
+    creatorId: document.creatorId.toString(),
+
+    title: document.title,
+    description: document.description,
+    price: document.price,
+    currency: document.currency,
+
+    slug: document.slug,
+    visibility: document.visibility,
+
+    coverImageAssetId: document.coverImageAssetId?.toString() ?? null,
+
+    stats: {
+      assetCount: document.stats.assetCount,
+      soldCount: document.stats.soldCount,
+    },
+
+    createdAt: document.createdAt,
+    updatedAt: document.updatedAt,
   }
 }

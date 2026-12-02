@@ -1,16 +1,11 @@
-import type { ClientSession } from 'mongoose'
-
 import { ProductAccessModel } from '@/db/mongodb/models/product-access.model'
 import type { ProductAccessEntity } from '@/entities/product-access.entity'
+import type { MongoRepositoryDependencies } from '@/repositories/mongodb/repository.types'
 import type { ProductAccessRepository } from '@/repositories/product-access.repository'
-
-type ProductAccessRepositoryDependencies = {
-  session?: ClientSession
-}
 
 export function createProductAccessRepository({
   session,
-}: ProductAccessRepositoryDependencies = {}): ProductAccessRepository {
+}: MongoRepositoryDependencies = {}): ProductAccessRepository {
   return {
     async create(productAccess: ProductAccessEntity) {
       await ProductAccessModel.create(

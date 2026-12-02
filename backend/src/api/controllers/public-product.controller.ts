@@ -2,12 +2,9 @@ import type { Request, Response } from 'express'
 
 import type { ApiResponse, RequestWithParams } from '@/api/types/api.types'
 import type  { PublicProductListRecordDTO, PublicProductRecordDTO } from '@/api/types/dtos.types'
+import { publicProductRepository } from '@/container'
 import { NotFoundError } from '@/errors/not-found.error'
 import { toPublicProductListRecordDTO, toPublicProductRecordDTO } from '@/lib/mappers/product.mapper'
-import {
-  getPublicProduct,
-  getPublicProducts,
-} from '@/repositories/public-product.repository'
 
 type GetProductsResponse = ApiResponse<PublicProductListRecordDTO[]>
 
@@ -15,7 +12,7 @@ export async function httpGetProducts(
   _req: Request,
   res: Response<GetProductsResponse>,
 ) {
-  const publicProducts = await getPublicProducts()
+  const publicProducts = await publicProductRepository.getProducts()
   const publicProductListRecords = publicProducts.map((p) => toPublicProductListRecordDTO(p))
 
   return res.json({
@@ -30,14 +27,14 @@ export async function httpGetProduct(
   req: RequestWithParams<{ productId: string }>,
   res: Response<GetProductResponse>,
 ) {
-  const publicProduct = await getPublicProduct(req.params.productId)
+  const publicProduct = await publicProductRepository.getProduct(req.params.productId)
 
   if (!publicProduct) {
-    throw new NotFoundError('Product with the provided id was not found')
+    throw new NotFoundError('Product not found')
   }
 
   const publicProductRecord = toPublicProductRecordDTO(publicProduct)
-  
+
   return res.json({
     status: 'success',
     data: publicProductRecord,

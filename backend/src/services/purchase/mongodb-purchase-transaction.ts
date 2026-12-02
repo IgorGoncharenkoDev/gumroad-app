@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 
 import { createProcessedEventRepository } from '@/repositories/mongodb/processed-event.repository'
 import { createProductAccessRepository } from '@/repositories/mongodb/product-access.repository'
+import { createProductRepository } from '@/repositories/mongodb/product.repository'
 import { createPurchaseRepository } from '@/repositories/mongodb/purchase.repository'
 
 import type { PurchaseTransaction } from './purchase-transaction'
@@ -21,6 +22,8 @@ export function createMongoPurchaseTransaction(): PurchaseTransaction {
             processedEventRepository: createProcessedEventRepository({
               session,
             }),
+
+            productRepository: createProductRepository({ session }),
           }
 
           return callback(repositories)

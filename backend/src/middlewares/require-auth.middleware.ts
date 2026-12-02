@@ -1,10 +1,10 @@
 import type { NextFunction, Request, Response } from 'express'
 
 import { env } from '@/config/env'
+import { userRepository } from '@/container'
 import { UnauthorizedError } from '@/errors/unauthorized.error'
 import { verifyAccessToken } from '@/lib/auth/token'
 import { toSafeUserDTO } from '@/lib/mappers/user.mapper'
-import { findUserById } from '@/repositories/user.repository'
 
 export async function requireAuth(
   req: Request,
@@ -19,7 +19,7 @@ export async function requireAuth(
 
   const { userId } = verifyAccessToken(token)
 
-  const dbUser = await findUserById(userId)
+  const dbUser = await userRepository.findById(userId)
 
   if (!dbUser) {
     throw new UnauthorizedError()

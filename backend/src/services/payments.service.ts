@@ -1,7 +1,7 @@
+import { productRepository } from '@/container'
 import { ConflictError } from '@/errors/conflict.error'
 import { logger } from '@/lib/logger'
 import { hasUserProductAccess } from '@/repositories/mongodb/product-access.repository'
-import { findProductById } from '@/repositories/product.repository'
 import { createCheckoutSession } from '@/services/stripe.service'
 
 type HandleCheckoutParams = {
@@ -13,9 +13,9 @@ export async function handleCheckout({
   productId,
   userId,
 }: HandleCheckoutParams) {
-  const dbProduct = await findProductById(productId)
+  const product = await productRepository.findById(productId)
 
-  if (!dbProduct || dbProduct.visibility !== 'published') {
+  if (!product || product.visibility !== 'published') {
     throw new ConflictError('Product not found')
   }
 
@@ -36,8 +36,8 @@ export async function handleCheckout({
   return await createCheckoutSession({
     product: {
       id: productId,
-      title: dbProduct.title,
-      price: dbProduct.price,
+      title: product.title,
+      price: product.price,
     },
     userId,
   })

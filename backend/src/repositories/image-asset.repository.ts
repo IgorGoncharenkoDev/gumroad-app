@@ -1,17 +1,9 @@
-import { type Types } from 'mongoose'
+import type { ImageAssetEntity } from '@/entities/image-asset.entity'
+import type { CreateImageAssetInputParams } from '@/repositories/repository.types'
 
-import { ImageAssetModel } from '@/db/mongodb/models/image-asset.model'
-
-export function findImageAssetById(imageAssetId: string) {
-  return ImageAssetModel.findById(imageAssetId)
-}
-
-export function getImageAssetDocumentsCount(productId: Types.ObjectId) {
-  return ImageAssetModel.countDocuments({
-    productId,
-  })
-}
-
-export function findProductAssets(productId: Types.ObjectId) {
-  return ImageAssetModel.find({ productId }).sort({ orderIndex: 1 })
+export type ImageAssetRepository = {
+  create(imageAssetInput: CreateImageAssetInputParams): Promise<ImageAssetEntity>
+  findById(imageAssetId: string): Promise<ImageAssetEntity | null>
+  getDocumentsCount(productId: string): Promise<number>
+  findProductAssets(productId: string): Promise<ImageAssetEntity[]>
 }

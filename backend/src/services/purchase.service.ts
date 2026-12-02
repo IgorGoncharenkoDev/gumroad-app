@@ -16,6 +16,7 @@ export function createPurchaseService({
           purchaseRepository,
           productAccessRepository,
           processedEventRepository,
+          productRepository,
         }) => {
           const claimed = await processedEventRepository.claim(
             purchase.stripeEventId,
@@ -45,6 +46,8 @@ export function createPurchaseService({
             productId: purchase.productId,
             accessGrantedAt: new Date(),
           })
+
+          await productRepository.incrementSoldCount(purchase.productId)
         },
       )
     },

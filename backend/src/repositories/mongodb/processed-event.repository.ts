@@ -1,15 +1,10 @@
-import type { ClientSession } from 'mongoose'
-
 import { ProcessedEventModel } from '@/db/mongodb/models/processed-event.model'
+import type { MongoRepositoryDependencies } from '@/repositories/mongodb/repository.types'
 import type { ProcessedEventRepository } from '@/repositories/processed-event.repository'
-
-type ProcessedEventRepositoryDependencies = {
-  session?: ClientSession
-}
 
 export function createProcessedEventRepository({
   session,
-}: ProcessedEventRepositoryDependencies = {}): ProcessedEventRepository {
+}: MongoRepositoryDependencies = {}): ProcessedEventRepository {
   return {
     async claim(stripeEventId: string) {
       const result = await ProcessedEventModel.updateOne(

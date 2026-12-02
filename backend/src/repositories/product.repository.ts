@@ -1,24 +1,29 @@
-import type { ClientSession } from 'mongoose'
+import type { ProductEntity } from '@/entities/product.entity'
+import type {
+  CreateProductInputParams,
+  FindProductsOptions,
+  UpdateProductInputParams,
+} from '@/repositories/repository.types'
 
-import { ProductModel, type ProductSchemaType } from '@/db/mongodb/models/product.model'
+export type ProductRepository = {
+  create(product: CreateProductInputParams): Promise<ProductEntity>
 
-// defining the contract explicitly to avoid using Partial<ProductSchemaType>
-type CreateProductParams = {
-  creatorId: ProductSchemaType['creatorId']
-  title: ProductSchemaType['title']
-  description: ProductSchemaType['description']
-  price: ProductSchemaType['price']
-  slug: ProductSchemaType['slug']
+  findById(productId: string): Promise<ProductEntity | null>
+
+  findByCreatorId(
+    creatorId: string,
+    options?: FindProductsOptions,
+  ): Promise<ProductEntity[]>
+
+  incrementSoldCount(productId: string): Promise<void>
+
+  update(
+    productId: string,
+    updates: UpdateProductInputParams,
+  ): Promise<ProductEntity | null>
+
+  existsBySlug(slug: string): Promise<boolean>
+
+  getDocumentsCount(productId: string): Promise<number>
 }
 
-export async function createProduct(
-  product: CreateProductParams,
-  session: ClientSession,
-) {
-  const [createdProduct] = await ProductModel.create([product], { session })
-  return createdProduct
-}
-
-export function findProductById (productId: string) {
-  return ProductModel.findById(productId)
-}

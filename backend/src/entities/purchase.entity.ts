@@ -1,5 +1,6 @@
 export type PurchaseEntity = {
   id: string
+
   userId: string
   productId: string
 

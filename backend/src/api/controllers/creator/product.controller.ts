@@ -21,12 +21,11 @@ import type {
   SafeImageAssetDTO,
   SafeProductDTO,
 } from '@/api/types/dtos.types'
-import { ProductModel } from '@/db/mongodb/models/product.model'
+import { creatorProductService, productRepository } from '@/container'
 import { toSafeProductDTO } from '@/lib/mappers/product.mapper'
+import { getOwnProduct } from '@/lib/product/get-own-product'
 import searchCreatorProduct, {
-  createProduct,
   getProductAssets,
-  getProductDetails,
   ingestAssets,
   scrapeCreatorProduct,
   updateProduct,
@@ -69,7 +68,7 @@ export async function httpPostCreatorProductScrape(
   const scrape = await scrapeCreatorProduct({
     productId: req.params.productId,
     url: req.body.url,
-    userId: req.user.id
+    userId: req.user.id,
   })
 
   return res.json({ status: 'success', data: scrape })
@@ -83,7 +82,7 @@ export async function httpPostProduct(
   req: RequestWithBody<CreateProductRequestBodyDTO>,
   res: Response<CreateProductResponse>,
 ) {
-  const product = await createProduct({
+  const product = await creatorProductService.createProduct({
     productData: req.body,
     user: req.user,
   })
@@ -100,8 +99,10 @@ export async function httpGetProducts(
   req: Request,
   res: Response<GetProductsResponse>,
 ) {
-  const products = await ProductModel.find({ creatorId: req.user.id }).sort({
-    createdAt: -1,
+  const products = await productRepository.findByCreatorId(req.user.id, {
+    sort: {
+      createdAt: -1,
+    },
   })
 
   const productsDTO = products.map((p) => toSafeProductDTO(p))
@@ -118,14 +119,14 @@ export async function httpGetProduct(
   req: RequestWithParams<{ productId: string }>,
   res: Response<GetProductResponse>,
 ) {
-  const product = await getProductDetails({
+  const product = await getOwnProduct({
     productId: req.params.productId,
     userId: req.user.id,
   })
 
   return res.json({
     status: 'success',
-    data: product,
+    data: toSafeProductDTO(product),
   })
 }
 
@@ -146,7 +147,7 @@ export async function httpPatchProduct(
 
   return res.json({
     status: 'success',
-    data: updatedProduct,
+    data: toSafeProductDTO(updatedProduct),
   })
 }
 
@@ -167,7 +168,7 @@ export async function httpPatchProductCover(
 
   return res.json({
     status: 'success',
-    data: updatedProduct,
+    data: toSafeProductDTO(updatedProduct),
   })
 }
 

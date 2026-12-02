@@ -17,16 +17,16 @@ export async function httpPostAuthRegisterUser(
   req: RequestWithBody<RegisterUserRequestBodyDTO>,
   res: Response<RegisterUserResponse>,
 ): Promise<Response<RegisterUserResponse>> {
-  const dbUser = await registerUser(req.body)
+  const user = await registerUser(req.body)
 
   createAuthSession({
     res,
-    userId: dbUser._id.toString(),
+    userId: user.id,
   })
 
   return res.json({
     status: 'success',
-    data: toSafeUserDTO(dbUser),
+    data: toSafeUserDTO(user),
   })
 }
 
@@ -36,16 +36,16 @@ export async function httpPostAuthLoginUser(
   req: RequestWithBody<LoginUserRequestBodyDTO>,
   res: Response<LoginUserResponse>,
 ): Promise<Response<LoginUserResponse>> {
-  const dbUser = await loginUser(req.body)
+  const user = await loginUser(req.body)
 
   createAuthSession({
     res,
-    userId: dbUser._id.toString(),
+    userId: user.id,
   })
 
   return res.json({
     status: 'success',
-    data: toSafeUserDTO(dbUser),
+    data: toSafeUserDTO(user),
   })
 }
 

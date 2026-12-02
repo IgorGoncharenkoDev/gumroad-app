@@ -62,7 +62,6 @@ const productSchema = new Schema<BaseProductDocument>(
       required: true,
       unique: true,
       trim: true,
-      index: true,
     },
     coverImageAssetId: {
       type: Schema.Types.ObjectId,
