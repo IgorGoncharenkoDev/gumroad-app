@@ -35,7 +35,7 @@ export function createProductRepository({
       const query = ProductModel.findById(productId)
 
       if (session) {
-        await query.session(session)
+        void query.session(session)
       }
 
       const dbProduct = await query
@@ -73,7 +73,7 @@ export function createProductRepository({
       const query = ProductModel.exists({ slug })
 
       if (session) {
-        await query.session(session)
+        void query.session(session)
       }
 
       return Boolean(await query)
@@ -83,7 +83,7 @@ export function createProductRepository({
       const query = ProductModel.find({ creatorId }).session(session ?? null)
 
       if (options.sort) {
-        await query.sort(options.sort)
+        void query.sort(options.sort)
       }
 
       return (await query).map(toProductEntity)
