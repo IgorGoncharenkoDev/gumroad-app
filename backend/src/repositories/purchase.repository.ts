@@ -1,6 +1,10 @@
-import type { PurchaseEntity } from '@/entities/purchase.entity'
+import type { CreatorSaleEntity } from '@/entities/creator-sale.entity'
+import type { LibraryItemEntity, PurchaseEntity } from '@/entities/purchase.entity'
+import type { CreatePurchaseInputParams } from '@/repositories/repository.types'
 
 export type PurchaseRepository = {
-  create(purchase: PurchaseEntity): Promise<void>
+  create(purchase: CreatePurchaseInputParams): Promise<void>
   findByStripeSessionId(stripeSessionId: string): Promise<PurchaseEntity | null>
+  findLibraryByUserId(userId: string): Promise<LibraryItemEntity[]>
+  getCreatorSales(creatorId: string): Promise<CreatorSaleEntity[]>
 }

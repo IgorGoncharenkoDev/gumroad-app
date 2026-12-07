@@ -4,6 +4,7 @@ import type { Event } from 'stripe'
 import { purchaseService } from '@/container'
 import type { PurchaseEntity } from '@/entities/purchase.entity'
 import { logger } from '@/lib/logger'
+import { toSupportedCurrency } from '@/lib/payment/currencyUtils'
 import { constructWebhookEvent } from '@/services/stripe.service'
 
 export async function httpPostWebhook(req: Request, res: Response) {
@@ -55,6 +56,10 @@ export async function httpPostWebhook(req: Request, res: Response) {
       throw new Error(`Checkout Session ${session.id} has no total amount`)
     }
 
+    if (!session.currency) {
+      throw new Error('Stripe session currency is missing')
+    }
+
     // constructing the domain Purchase
     const purchase: PurchaseEntity = {
       // keeping 'id' temporarily so the domain entity remains complete
@@ -71,6 +76,7 @@ export async function httpPostWebhook(req: Request, res: Response) {
           ? session.payment_intent
           : (session.payment_intent?.id ?? undefined),
       amountPaid: session.amount_total,
+      currency: toSupportedCurrency(session.currency),
       purchasedAt: new Date(),
     }
 

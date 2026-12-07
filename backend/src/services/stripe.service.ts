@@ -9,6 +9,7 @@ type CheckoutProduct = {
   id: string
   title: DbProductDocument['title']
   price: DbProductDocument['price']
+  currency: DbProductDocument['currency']
 }
 
 type CreateCheckoutSessionParams = {
@@ -31,7 +32,7 @@ export async function createCheckoutSession({
     line_items: [
       {
         price_data: {
-          currency: 'eur',
+          currency: product.currency.toLowerCase(),
 
           product_data: {
             name: product.title,

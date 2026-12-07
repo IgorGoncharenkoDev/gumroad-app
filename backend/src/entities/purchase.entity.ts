@@ -1,3 +1,5 @@
+import type { Currency } from '@/types/currency'
+
 export type PurchaseEntity = {
   id: string
 
@@ -9,5 +11,14 @@ export type PurchaseEntity = {
   stripePaymentIntentId?: string
 
   amountPaid: number
+  currency: Currency
+  purchasedAt: Date
+}
+
+export type LibraryItemEntity = {
+  productId: string
+  title: string
+  price: number
+  currency: 'EUR'
   purchasedAt: Date
 }

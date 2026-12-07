@@ -1,4 +1,8 @@
-import type { PublicProductListRecord, PublicProductRecord } from '@/repositories/public-product.repository'
+import type { CreatorSaleEntity } from '@/entities/creator-sale.entity'
+import type {
+  PublicProductEntity,
+  PublicProductListEntity,
+} from '@/entities/product.entity'
 
 export type SafeUserDTO = {
   email: string
@@ -57,19 +61,11 @@ export type ProductIngestAssetsDTO = {
   assetsFailedToIngest: (SelectedAsset & { message: string })[]
 }
 
-export type PublicProductListRecordDTO = Omit<
-  PublicProductListRecord,
-  '_id' | 'creatorId'
-> & {
-  creatorId: string
-  id: string
-}
+export type PublicProductListRecordDTO = Omit<PublicProductListEntity, 'createdAt' | 'updatedAt'>
 
 export type PublicProductRecordDTO = Omit<
-  PublicProductRecord,
-  '_id' | 'coverImageAssetId' | 'creatorId'
-> & {
-  id: string
-  coverImageAssetId: string | null
-  creatorId: string
-}
+  PublicProductEntity,
+  'createdAt' | 'updatedAt'
+>
+
+export type CreatorSaleDTO = CreatorSaleEntity

@@ -17,6 +17,7 @@ export function createProductRepository({
               title: product.title,
               description: product.description,
               price: product.price,
+              currency: product.currency,
               slug: product.slug,
             },
           ],

@@ -5,6 +5,7 @@
 * */
 
 import type { ProductVisibility } from '@/db/mongodb/models/product.model'
+import type { Currency } from '@/types/currency'
 
 export type ProductEntity = {
   id: string
@@ -14,7 +15,7 @@ export type ProductEntity = {
   title: string
   description: string
   price: number
-  currency: 'EUR'
+  currency: Currency
 
   slug: string
   visibility: ProductVisibility

@@ -93,6 +93,7 @@ export function createCreatorProductService({
           title,
           description,
           price: priceInCents,
+          currency: 'EUR',
           slug: uniqueSlug,
         })
 

@@ -38,6 +38,7 @@ export async function handleCheckout({
       id: productId,
       title: product.title,
       price: product.price,
+      currency: product.currency,
     },
     userId,
   })

@@ -1,6 +1,8 @@
 import type { HydratedDocument, InferSchemaType, Types } from 'mongoose'
 import { model, Schema } from 'mongoose'
 
+import type { Currency } from '@/types/currency'
+
 export type ProductVisibility = 'draft' | 'published'
 
 type BaseProductDocument = {
@@ -9,7 +11,7 @@ type BaseProductDocument = {
   title: string
   description: string
   price: number
-  currency: 'EUR'
+  currency: Currency
 
   slug: string
   visibility: ProductVisibility

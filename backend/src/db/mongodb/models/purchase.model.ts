@@ -1,6 +1,8 @@
 import type { HydratedDocument, InferSchemaType, Types } from 'mongoose';
 import { model, Schema } from 'mongoose'
 
+import type { Currency } from '@/types/currency'
+
 type BasePurchaseDocument = {
   productId: Types.ObjectId
   userId: Types.ObjectId
@@ -10,6 +12,7 @@ type BasePurchaseDocument = {
   stripePaymentIntentId?: string
 
   amountPaid: number
+  currency: Currency
 
   // if we want 'purchasedAt' to be part of the database document type
   purchasedAt: Date
@@ -50,6 +53,13 @@ const purchaseSchema = new Schema<BasePurchaseDocument>(
     amountPaid: {
       type: Number,
       required: true,
+    },
+
+    currency: {
+      type: String,
+      enum: ['EUR'],
+      required: true,
+      default: 'EUR',
     },
   },
   {

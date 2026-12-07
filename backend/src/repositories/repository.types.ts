@@ -4,12 +4,14 @@ import type {
   DbUserDocument,
   UserSchemaType,
 } from '@/db/mongodb/models/user.model'
+import type { Currency } from '@/types/currency'
 
 export type CreateProductInputParams = {
   creatorId: string
   title: string
   description: string
   price: number
+  currency: Currency
   slug: string
 }
 
@@ -74,4 +76,16 @@ export type CreateImageAssetInputParams = {
   }
 
   orderIndex: number
+}
+
+export type CreatePurchaseInputParams = {
+  userId: string
+  productId: string
+
+  stripeEventId: string
+  stripeSessionId: string
+  stripePaymentIntentId?: string
+
+  amountPaid: number
+  currency: Currency
 }
