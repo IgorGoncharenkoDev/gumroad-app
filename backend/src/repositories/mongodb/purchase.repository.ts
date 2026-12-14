@@ -147,5 +147,17 @@ export function createPurchaseRepository({
         },
       ])
     },
+
+    async existsByUserIdAndProductId({
+      productId,
+      userId,
+    }) {
+      const purchase = await PurchaseModel.exists({
+        productId,
+        userId,
+      })
+
+      return purchase !== null
+    }
   }
 }

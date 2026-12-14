@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { v2 as cloudinary } from 'cloudinary'
 
 import { env } from '@/config/env'
@@ -10,7 +12,6 @@ cloudinary.config({
 
 type UploadToCloudinaryParams = {
   buffer: Buffer
-  fileNameWithoutExt: string
   folder: string
 }
 
@@ -21,19 +22,25 @@ type UploadToCloudinaryReturn = {
 
 export function uploadToCloudinary({
   buffer,
-  fileNameWithoutExt,
   folder,
 }: UploadToCloudinaryParams) {
+  const publicId = randomUUID()
+
   return new Promise<UploadToCloudinaryReturn>((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         folder,
-        public_id: fileNameWithoutExt,
+        public_id: publicId,
         resource_type: 'image',
+        overwrite: false,
       },
       (error, result) => {
-        if (error || !result) {
+        if (error) {
           return reject(error)
+        }
+
+        if (!result) {
+          return reject(new Error('Cloudinary upload returned no result'))
         }
 
         resolve({
@@ -44,5 +51,34 @@ export function uploadToCloudinary({
     )
 
     stream.end(buffer)
+  })
+}
+
+export function assertTrustedCloudinaryUrl(url: string): void {
+  let parsedUrl: URL
+
+  try {
+    parsedUrl = new URL(url)
+  } catch {
+    throw new Error('Invalid Cloudinary URL')
+  }
+
+  const isTrusted =
+    parsedUrl.protocol === 'https:' &&
+    parsedUrl.hostname === 'res.cloudinary.com' &&
+    parsedUrl.pathname.startsWith(`/${env.CLOUDINARY_CLOUD_NAME}/image/upload/`)
+
+  if (!isTrusted) {
+    throw new Error('Untrusted Cloudinary URL')
+  }
+}
+
+export const deleteFromCloudinary = async (publicId: string): Promise<void> => {
+  /* destroy() can resolve successfully while returning a result such as 'not found'.
+   *
+   * If strict deletion guarantees needed inspect of the returned result should be implemented.
+   * */
+  await cloudinary.uploader.destroy(publicId, {
+    resource_type: 'image',
   })
 }

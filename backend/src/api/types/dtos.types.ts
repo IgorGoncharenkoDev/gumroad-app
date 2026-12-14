@@ -44,6 +44,8 @@ export type SafeImageAssetDTO = {
     sourcePageUrl?: string
     sourceUrl: string
   }
+  // in case the frontend needs to preserve the ordering returned by the repository
+  orderIndex: number
 }
 
 export type SelectedAsset = {

@@ -3,15 +3,49 @@ import sharp from 'sharp'
 
 import { ExternalError } from '@/errors/external.error'
 import { ValidationError } from '@/errors/validation.error'
+import { readResponseWithLimit } from '@/lib/image/read-response-with-limit'
 
-export async function downloadAndInspectImage (url: string) {
+const MAX_BYTES = 10 * 1024 * 1024
+const MAX_IMAGE_PIXELS = 40_000_000
+
+type AllowedImageType = 'image/jpeg' | 'image/png' | 'image/webp'
+
+const ALLOWED_IMAGE_TYPES = new Set<AllowedImageType>([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+])
+
+type ValidatedImage = {
+  buffer: Buffer
+  contentType: AllowedImageType
+  width: number
+  height: number
+  sizeBytes: number
+  fileName: string
+  fileNameWithoutExt: string
+}
+
+const expectedFormat = {
+  'image/jpeg': 'jpeg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+} as const
+
+export async function downloadAndInspectImage(
+  url: string,
+): Promise<ValidatedImage> {
   const controller = new AbortController()
+
   const timer = setTimeout(() => {
     controller.abort()
-  }, 2000)
+  }, 10_000)
 
   try {
+    // TODO i |> missing piece - SSRF protection since URLs come from the app client (initially from Firecrawl) and cannot be trusted
+    //  (the backend must treat them as arbitrary user-controlled URLs)
     const response = await fetch(url, {
+      redirect: 'manual',
       signal: controller.signal,
     })
 
@@ -19,42 +53,63 @@ export async function downloadAndInspectImage (url: string) {
       throw new ExternalError('Failed to download asset')
     }
 
-    const createArrayBuffer = await response.arrayBuffer()
-    const buffer = Buffer.from(createArrayBuffer)
+    const buffer = await readResponseWithLimit(response, MAX_BYTES)
 
-    const MAX_BYTES = 10 * 1024 * 1024
-
-    if (buffer.length > MAX_BYTES) {
-      throw new ValidationError('Asset is too large')
-    }
-
+    // Detect actual file format using binary signatures.
     const fileType = await fileTypeFromBuffer(buffer)
 
-    if (!fileType) {
-      throw new ValidationError('Unable to determine asset file type')
+    if (!fileType || !ALLOWED_IMAGE_TYPES.has(fileType.mime)) {
+      throw new ValidationError('Unsupported image format')
     }
 
-    if (!fileType.mime.startsWith('image/')) {
-      throw new ValidationError('Not an image file')
+    // Decode and re-encode the image.
+    let data: Buffer
+    let width: number
+    let height: number
+
+    try {
+      const result = await sharp(buffer, {
+        failOn: 'warning',
+        limitInputPixels: MAX_IMAGE_PIXELS, // protects against decompression bombs
+      })
+        .rotate() // applies EXIF orientation
+        .toBuffer({ resolveWithObject: true }) // produces a normalized image buffer rather than simply trusting the original file
+
+      // dimensions are obtained from the actual processing result
+      data = result.data
+      width = result.info.width
+      height = result.info.height
+
+      // Ensure Sharp agrees with the detected format.
+      if (
+        result.info.format !== expectedFormat[fileType.mime as AllowedImageType]
+      ) {
+        throw new ValidationError('Image format mismatch')
+      }
+
+      // checking the limit of the resulting re-encoded buffer - ensures the actual buffer uploaded to Cloudinary respects the intended size limit
+      if (data.length > MAX_BYTES) {
+        throw new ValidationError('Processed image is too large')
+      }
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        throw error
+      }
+
+      throw new ValidationError('Invalid or corrupted image')
     }
 
     const fileName = `img_${Date.now()}.${fileType.ext}`
 
-    const meta = await sharp(buffer).metadata()
-    const width = meta.width ?? 0
-    const height = meta.height ?? 0
-
     return {
-      buffer,
+      buffer: data,
       contentType: fileType.mime,
-      sizeBytes: buffer.length,
+      sizeBytes: data.length,
       width,
       height,
       fileName,
       fileNameWithoutExt: fileName.replace(/\.[^.]+$/, ''),
     }
-  } catch (error) {
-    console.log(error);
   } finally {
     clearTimeout(timer)
   }

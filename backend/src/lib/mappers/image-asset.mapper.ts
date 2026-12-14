@@ -26,6 +26,7 @@ export function toSafeImageAssetDTO(imageAssetEntity: ImageAssetEntity,
       sourcePageUrl: imageAssetEntity.source.sourcePageUrl,
       sourceUrl: imageAssetEntity.source.sourceUrl,
     },
+    orderIndex: imageAssetEntity.orderIndex,
   }
 }
 

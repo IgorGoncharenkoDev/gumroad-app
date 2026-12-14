@@ -4,6 +4,7 @@
 * */
 
 import type { NextFunction, Request, Response } from 'express'
+import multer from 'multer'
 
 import { AppError } from '@/errors/app.error'
 import { ValidationError } from '@/errors/validation.error'
@@ -33,6 +34,20 @@ export function errorMiddleware(
       status: 'error',
       type: error.type,
       message: error.message,
+    })
+  }
+
+  if (error instanceof multer.MulterError) {
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({
+        status: 'error',
+        message: 'File exceeds the maximum allowed size',
+      })
+    }
+
+    return res.status(400).json({
+      status: 'error',
+      message: 'Invalid file upload',
     })
   }
 

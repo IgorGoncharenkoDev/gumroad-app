@@ -12,7 +12,10 @@ import type { ImageAssetEntity } from '@/entities/image-asset.entity'
 import { ForbiddenError } from '@/errors/forbidden.error'
 import { NotFoundError } from '@/errors/not-found.error'
 import { ValidationError } from '@/errors/validation.error'
-import { uploadToCloudinary } from '@/lib/cloudinary/cloudinary'
+import {
+  deleteFromCloudinary,
+  uploadToCloudinary,
+} from '@/lib/cloudinary/cloudinary'
 import { firecrawlScrape, firecrawlSearch } from '@/lib/firecrawl/firecrawl'
 import { getUniqueImages } from '@/lib/firecrawl/get-unique-images'
 import { downloadAndInspectImage } from '@/lib/image/download-and-inspect'
@@ -312,34 +315,49 @@ export async function ingestAssets({
 
       const uploadedToCloud = await uploadToCloudinary({
         buffer: image.buffer,
-        fileNameWithoutExt: image.fileNameWithoutExt,
         folder,
       })
 
-      const doc = await imageAssetRepository.create({
-        cloudinary: {
-          folder,
-          publicId: uploadedToCloud.publicId,
-          secureUrl: uploadedToCloud.secureUrl,
-        },
-        creatorId: userId,
-        meta: {
-          filename: image.fileName,
-          contentType: image.contentType,
-          sizeBytes: image.sizeBytes,
-          width: image.width,
-          height: image.height,
-        },
-        productId: product.id,
-        source: {
-          sourceUrl: url,
-          sourcePageUrl,
-        },
-        orderIndex: imageAssetDocumentsCount,
-      })
+      try {
+        const doc = await imageAssetRepository.create({
+          cloudinary: {
+            folder,
+            publicId: uploadedToCloud.publicId,
+            secureUrl: uploadedToCloud.secureUrl,
+          },
+          creatorId: userId,
+          meta: {
+            filename: image.fileName,
+            contentType: image.contentType,
+            sizeBytes: image.sizeBytes,
+            width: image.width,
+            height: image.height,
+          },
+          productId: product.id,
+          source: {
+            sourceUrl: url,
+            sourcePageUrl,
+          },
+          orderIndex: imageAssetDocumentsCount,
+        })
 
-      created.push(doc)
-      imageAssetDocumentsCount++
+        created.push(doc)
+        imageAssetDocumentsCount++
+      } catch (error) {
+        try {
+          // Cloudinary cleanup when MongoDB creation fails
+          await deleteFromCloudinary(uploadedToCloud.publicId)
+        } catch (cleanupError) {
+          // in case Cloudinary deletion itself fails
+
+          console.error('Failed to clean up Cloudinary image', {
+            publicId: uploadedToCloud.publicId,
+            cleanupError,
+          })
+        }
+
+        throw error
+      }
     } catch (error) {
       console.log(error)
 
