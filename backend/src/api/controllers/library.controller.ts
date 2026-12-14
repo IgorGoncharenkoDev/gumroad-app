@@ -53,5 +53,5 @@ export async function httpGetProductAssetDownload(
 
   const attachmentUrl = toAttachmentUrl(asset.cloudinary.secureUrl)
 
-  return res.redirect(attachmentUrl)
+  return res.redirect(302, attachmentUrl)
 }

@@ -3,6 +3,7 @@ import sharp from 'sharp'
 
 import { ExternalError } from '@/errors/external.error'
 import { ValidationError } from '@/errors/validation.error'
+import { fetchValidatedImageUrl } from '@/lib/image/fetch-validated-image-url'
 import { readResponseWithLimit } from '@/lib/image/read-response-with-limit'
 
 const MAX_BYTES = 10 * 1024 * 1024
@@ -42,10 +43,8 @@ export async function downloadAndInspectImage(
   }, 10_000)
 
   try {
-    // TODO i |> missing piece - SSRF protection since URLs come from the app client (initially from Firecrawl) and cannot be trusted
-    //  (the backend must treat them as arbitrary user-controlled URLs)
-    const response = await fetch(url, {
-      redirect: 'manual',
+    const response = await fetchValidatedImageUrl({
+      url,
       signal: controller.signal,
     })
 

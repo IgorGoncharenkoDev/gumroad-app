@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { v2 as cloudinary } from 'cloudinary'
 
 import { env } from '@/config/env'
+import { ExternalError } from '@/errors/external.error'
 
 cloudinary.config({
   api_key: env.CLOUDINARY_API_KEY,
@@ -60,16 +61,21 @@ export function assertTrustedCloudinaryUrl(url: string): void {
   try {
     parsedUrl = new URL(url)
   } catch {
-    throw new Error('Invalid Cloudinary URL')
+    throw new ExternalError('Invalid Cloudinary URL')
   }
+
+  const expectedPathPrefix = `/${env.CLOUDINARY_CLOUD_NAME}/image/upload/`
 
   const isTrusted =
     parsedUrl.protocol === 'https:' &&
     parsedUrl.hostname === 'res.cloudinary.com' &&
-    parsedUrl.pathname.startsWith(`/${env.CLOUDINARY_CLOUD_NAME}/image/upload/`)
+    (parsedUrl.port === '' || parsedUrl.port === '443') &&
+    !parsedUrl.username &&
+    !parsedUrl.password &&
+    parsedUrl.pathname.startsWith(expectedPathPrefix)
 
   if (!isTrusted) {
-    throw new Error('Untrusted Cloudinary URL')
+    throw new ExternalError('Untrusted Cloudinary URL')
   }
 }
 
